@@ -64,59 +64,62 @@ export async function createEvent(formData: FormData) {
 }
 
 export async function updateEvent(formData: FormData) {
-  const supabase = await createClient()
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  if (!user) {
-    throw new Error('Unauthorized')
-  }
-
   const eventId = formData.get('eventId') as string
   const title = formData.get('title') as string
   const description = formData.get('description') as string
   const venueName = formData.get('venueName') as string
-  const startTimeStr = formData.get('startTime') as string
-  const endTimeStr = formData.get('endTime') as string
-  const maxCapacityStr = formData.get('maxCapacity') as string
+  const startTime = new Date(formData.get('startTime') as string)
+  const endTimeInput = formData.get('endTime') as string
+  const endTime = endTimeInput ? new Date(endTimeInput) : null
+  const maxCapacityInput = formData.get('maxCapacity') as string
+  const maxCapacity = maxCapacityInput ? parseInt(maxCapacityInput, 10) : null
 
-  if (!eventId || !title || !venueName || !startTimeStr) {
-    throw new Error('Missing required fields')
-  }
+  // 1. Grab the latitude and longitude coming from the MapPicker hidden inputs
+  const latitude = parseFloat(formData.get('latitude') as string)
+  const longitude = parseFloat(formData.get('longitude') as string)
 
-  try {
-    const [existingEvent] = await db
-      .select({ venueId: events.venueId, userId: events.userId })
-      .from(events)
-      .where(eq(events.id, eventId))
+  // 2. Fetch the existing event to find its venueId
+  const [existingEvent] = await db.select().from(events).where(eq(events.id, eventId))
+  if (!existingEvent) throw new Error('Event not found')
 
-    if (!existingEvent || existingEvent.userId !== user.id) {
-      throw new Error('Unauthorized')
-    }
+  let venueId = existingEvent.venueId
 
-    if (existingEvent.venueId) {
-      await db.update(venues).set({ name: venueName }).where(eq(venues.id, existingEvent.venueId))
-    }
-
+  // 3. Update or create the venue with the new coordinates [lat, lng]
+  if (venueId) {
     await db
-      .update(events)
+      .update(venues)
       .set({
-        title,
-        description: description || '',
-        startTime: new Date(startTimeStr),
-        endTime: endTimeStr ? new Date(endTimeStr) : new Date(startTimeStr),
-        maxCapacity: maxCapacityStr ? parseInt(maxCapacityStr, 10) : null,
+        name: venueName,
+        location: [latitude, longitude],
       })
-      .where(eq(events.id, eventId))
-  } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : 'Failed to update event.'
-    throw new Error(message)
+      .where(eq(venues.id, venueId))
+  } else {
+    // If it didn't have a venue before, insert a new one
+    const [newVenue] = await db
+      .insert(venues)
+      .values({
+        name: venueName,
+        location: [latitude, longitude],
+      })
+      .returning({ id: venues.id })
+    venueId = newVenue.id
   }
 
-  revalidatePath('/dashboard')
-  revalidatePath('/dashboard/my-events')
+  // 4. Update the event record itself
+  await db
+    .update(events)
+    .set({
+      title,
+      description,
+      startTime,
+      endTime,
+      maxCapacity,
+      venueId,
+    })
+    .where(eq(events.id, eventId))
+
   revalidatePath(`/dashboard/events/${eventId}`)
+  revalidatePath('/dashboard')
   redirect(`/dashboard/events/${eventId}`)
 }
 
