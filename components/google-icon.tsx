@@ -1,3 +1,4 @@
+// components/google-icon.tsx
 export function GoogleIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true" focusable="false">

@@ -1,3 +1,4 @@
+// app/page.tsx
 import { SiteHeader } from '../components/site-header'
 import { HeroSection } from '../components/hero-section'
 import { CategoriesSection } from '../components/categories-section'

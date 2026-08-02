@@ -1,3 +1,4 @@
+// components/hero-section.tsx
 'use client'
 
 import * as React from 'react'
@@ -8,6 +9,7 @@ import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { AuthModal } from './auth-modal'
 import { GoogleIcon } from './google-icon'
+import { signInWithGoogle } from '@/app/actions/auth'
 
 const slides = [
   { src: '/hero-boardgames.png', label: 'Board game nights', alt: 'Friends laughing during a board game night' },
@@ -72,15 +74,12 @@ export function HeroSection() {
 
           {/* Auth teaser */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <AuthModal
-              defaultTab="signup"
-              trigger={
-                <Button variant="outline" size="lg" className="w-full sm:w-auto">
-                  <GoogleIcon className="size-5" data-icon="inline-start" />
-                  Sign up with Google
-                </Button>
-              }
-            />
+            <form action={signInWithGoogle} className="w-full sm:w-auto">
+              <Button variant="outline" size="lg" className="w-full" type="submit">
+                <GoogleIcon className="size-5" data-icon="inline-start" />
+                Sign up with Google
+              </Button>
+            </form>
             <AuthModal
               defaultTab="signup"
               trigger={

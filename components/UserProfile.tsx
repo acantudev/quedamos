@@ -1,3 +1,4 @@
+// components/UserProfile.tsx
 import { createClient } from '../lib/supabase/server'
 import LoginButton from './LoginButton'
 import { signOut } from '../app/actions/auth'

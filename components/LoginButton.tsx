@@ -1,3 +1,4 @@
+// components/LoginButton.tsx
 'use client'
 
 import { signInWithGoogle } from '../app/actions/auth'

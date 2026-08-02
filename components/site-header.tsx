@@ -1,3 +1,4 @@
+// components/site-header.tsx
 'use client'
 
 import { Button } from './ui/button'
@@ -41,7 +42,7 @@ export function SiteHeader() {
               </Button>
             }
           />
-          <AuthModal trigger={<Button>Log in</Button>} />
+          <AuthModal defaultTab="signin" trigger={<Button>Sign in</Button>} />
         </div>
       </div>
     </header>

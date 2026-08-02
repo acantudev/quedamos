@@ -1,3 +1,4 @@
+// components/testimonials-section.tsx
 'use client'
 
 import * as React from 'react'
@@ -37,7 +38,7 @@ export function TestimonialsSection() {
   const go = (dir: number) => setCurrent((c) => (c + dir + testimonials.length) % testimonials.length)
 
   return (
-    <section id="testimonies" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+    <section id="testimonials" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
       <div className="mb-10 flex flex-col gap-3 text-center">
         <h2 className="font-heading text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
           Friendships that started here

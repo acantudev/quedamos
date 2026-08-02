@@ -1,3 +1,4 @@
+// components/categories-section.tsx
 import Image from 'next/image'
 import { Code2, Dices, Mountain, Coffee, Music, Camera } from 'lucide-react'
 
@@ -12,7 +13,7 @@ const categories = [
 
 export function CategoriesSection() {
   return (
-    <section id="categorias" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
+    <section id="categories" className="mx-auto w-full max-w-6xl px-4 py-16 sm:px-6 lg:py-20">
       <div className="mb-10 flex flex-col gap-3 text-center">
         <h2 className="font-heading text-3xl font-extrabold tracking-tight text-balance sm:text-4xl">
           Explore what you love, find your people

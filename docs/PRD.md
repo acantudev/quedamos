@@ -1,3 +1,4 @@
+<\!-- docs/PRD.md -->
 # Product Requirements Document: Local Meetups
 
 ## Overview

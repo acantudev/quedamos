@@ -1,3 +1,4 @@
+// app/page_old.tsx
 import UserProfile from '../components/UserProfile'
 
 export default function Home() {

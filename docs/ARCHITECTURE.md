@@ -1,3 +1,4 @@
+<\!-- docs/ARCHITECTURE.md -->
 # System Architecture & Database Schema
 
 ## Refined PostgreSQL Schema

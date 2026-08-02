@@ -1,3 +1,4 @@
+// components/featured-events.tsx
 'use client'
 
 import Image from 'next/image'

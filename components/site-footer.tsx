@@ -1,8 +1,10 @@
+// components/site-footer.tsx
 'use client'
 
 import { Button } from './ui/button'
 import { AuthModal } from './auth-modal'
 import { GoogleIcon } from './google-icon'
+import { signInWithGoogle } from '@/app/actions/auth'
 
 const columns = [
   { title: 'Product', links: ['Explore', 'Categories', 'Events', 'Organizers'] },
@@ -23,15 +25,12 @@ export function SiteFooter() {
             Join quedamos for free and start discovering the community that’s waiting for you.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <AuthModal
-              defaultTab="signup"
-              trigger={
-                <Button size="lg" variant="secondary">
-                  <GoogleIcon className="size-5" data-icon="inline-start" />
-                  Sign up with Google
-                </Button>
-              }
-            />
+            <form action={signInWithGoogle}>
+              <Button size="lg" variant="secondary" className="w-full" type="submit">
+                <GoogleIcon className="size-5" data-icon="inline-start" />
+                Sign up with Google
+              </Button>
+            </form>
             <AuthModal
               defaultTab="signup"
               trigger={

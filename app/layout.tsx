@@ -1,3 +1,4 @@
+// app/layout.tsx
 import type { Metadata, Viewport } from 'next'
 import { Inter, Plus_Jakarta_Sans, Geist } from 'next/font/google'
 import './globals.css'
