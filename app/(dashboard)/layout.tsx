@@ -4,6 +4,9 @@ import { redirect } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { signOut } from '@/app/actions/auth'
 import Link from 'next/link'
+import { db } from '@/lib/db'
+import { users } from '@/lib/db/schema'
+import { eq } from 'drizzle-orm'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
@@ -15,6 +18,22 @@ export default async function DashboardLayout({ children }: { children: React.Re
   if (error || !user) {
     redirect('/')
   }
+
+  // Fetch the latest profile data from the public users table
+  const [dbUser] = await db
+    .select({
+      givenName: users.givenName,
+      lastname: users.lastname,
+    })
+    .from(users)
+    .where(eq(users.id, user.id))
+    .limit(1)
+
+  // Construct display name, falling back to db data, then auth metadata or email
+  const displayName =
+    dbUser?.givenName || dbUser?.lastname
+      ? `${dbUser.givenName || ''} ${dbUser.lastname || ''}`.trim()
+      : user.user_metadata?.full_name || user.email
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -56,9 +75,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </nav>
 
           <div className="flex items-center gap-3">
-            <span className="text-sm font-medium text-muted-foreground hidden sm:inline-block">
-              {user.user_metadata?.full_name || user.email}
-            </span>
+            <span className="text-sm font-medium text-muted-foreground hidden sm:inline-block">{displayName}</span>
             <form action={signOut}>
               <Button variant="outline" size="sm" type="submit">
                 Sign out

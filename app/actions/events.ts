@@ -2,9 +2,9 @@
 'use server'
 
 import { db } from '@/lib/db'
-import { events, venues } from '@/lib/db/schema'
+import { events, venues, eventAttendees, eventMessages } from '@/lib/db/schema'
 import { createClient } from '@/lib/supabase/server'
-import { eq } from 'drizzle-orm'
+import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 
@@ -21,24 +21,30 @@ export async function createEvent(formData: FormData) {
   const title = formData.get('title') as string
   const description = formData.get('description') as string
   const venueName = formData.get('venueName') as string
+  const latStr = formData.get('latitude') as string
+  const lngStr = formData.get('longitude') as string
   const startTimeStr = formData.get('startTime') as string
   const endTimeStr = formData.get('endTime') as string
   const maxCapacityStr = formData.get('maxCapacity') as string
 
-  if (!title || !venueName || !startTimeStr) {
+  if (!title || !venueName || !startTimeStr || !latStr || !lngStr) {
     throw new Error('Missing required fields')
   }
+
+  const latitude = parseFloat(latStr)
+  const longitude = parseFloat(lngStr)
 
   try {
     const [newVenue] = await db
       .insert(venues)
       .values({
         name: venueName,
-        location: [0, 0],
+        location: [latitude, longitude],
       })
       .returning({ id: venues.id })
 
     await db.insert(events).values({
+      userId: user.id,
       venueId: newVenue.id,
       title,
       description: description || '',
@@ -80,15 +86,19 @@ export async function updateEvent(formData: FormData) {
   }
 
   try {
-    // 1. Fetch existing event to find its venueId
-    const [existingEvent] = await db.select({ venueId: events.venueId }).from(events).where(eq(events.id, eventId))
+    const [existingEvent] = await db
+      .select({ venueId: events.venueId, userId: events.userId })
+      .from(events)
+      .where(eq(events.id, eventId))
 
-    if (existingEvent && existingEvent.venueId) {
-      // Update venue name
+    if (!existingEvent || existingEvent.userId !== user.id) {
+      throw new Error('Unauthorized')
+    }
+
+    if (existingEvent.venueId) {
       await db.update(venues).set({ name: venueName }).where(eq(venues.id, existingEvent.venueId))
     }
 
-    // 2. Update event details
     await db
       .update(events)
       .set({
@@ -127,6 +137,11 @@ export async function deleteEvent(formData: FormData) {
   }
 
   try {
+    const [existingEvent] = await db.select({ userId: events.userId }).from(events).where(eq(events.id, eventId))
+    if (!existingEvent || existingEvent.userId !== user.id) {
+      throw new Error('Unauthorized')
+    }
+
     await db.delete(events).where(eq(events.id, eventId))
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to delete event.'
@@ -136,4 +151,56 @@ export async function deleteEvent(formData: FormData) {
   revalidatePath('/dashboard')
   revalidatePath('/dashboard/my-events')
   redirect('/dashboard/my-events')
+}
+
+export async function sendEventMessage(formData: FormData) {
+  'use server'
+
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    throw new Error('Unauthorized')
+  }
+
+  const eventId = formData.get('eventId') as string
+  const content = formData.get('content') as string
+
+  if (!eventId || !content?.trim()) {
+    throw new Error('Missing message content or event ID')
+  }
+
+  // 1. Verify attendance or organizer status via Drizzle
+  const [eventRecord] = await db.select({ userId: events.userId }).from(events).where(eq(events.id, eventId))
+  const isOrganizer = eventRecord?.userId === user.id
+
+  let isAttending = false
+  if (!isOrganizer) {
+    const [attendeeRecord] = await db
+      .select()
+      .from(eventAttendees)
+      .where(and(eq(eventAttendees.userId, user.id), eq(eventAttendees.eventId, eventId)))
+    isAttending = !!attendeeRecord
+  }
+
+  // 2. Hard block execution if unauthorized
+  if (!isOrganizer && !isAttending) {
+    throw new Error('You must RSVP to participate in this chat.')
+  }
+
+  // 3. Insert directly using Drizzle to enforce backend security rules uniformly
+  try {
+    await db.insert(eventMessages).values({
+      eventId,
+      userId: user.id,
+      content: content.trim(),
+    })
+  } catch (error) {
+    console.error('Failed to insert message via Drizzle:', error)
+    throw new Error('Failed to send message.')
+  }
+
+  revalidatePath(`/dashboard/events/${eventId}`)
 }

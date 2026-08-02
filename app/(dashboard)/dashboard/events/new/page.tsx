@@ -1,12 +1,29 @@
 // app/(dashboard)/dashboard/events/new/page.tsx
+'use client'
+
+import { useState } from 'react'
 import { createEvent } from '@/app/actions/events'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import Link from 'next/link'
 import { Calendar, MapPin, Users, Type, FileText } from 'lucide-react'
+import dynamic from 'next/dynamic'
+
+// Dynamically import MapPicker to avoid SSR window errors with Leaflet
+const MapPicker = dynamic(() => import('@/components/map-picker'), {
+  ssr: false,
+  loading: () => (
+    <div className="h-[250px] w-full rounded-md border bg-muted/20 animate-pulse flex items-center justify-center text-xs text-muted-foreground">
+      Loading map picker...
+    </div>
+  ),
+})
 
 export default function NewEventPage() {
+  const [lat, setLat] = useState<number>(19.4326)
+  const [lng, setLng] = useState<number>(-99.1332)
+
   return (
     <div className="mx-auto max-w-2xl flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -56,6 +73,24 @@ export default function NewEventPage() {
                 required
               />
             </div>
+          </Field>
+
+          <Field>
+            <FieldLabel>Pick Venue Location on Map</FieldLabel>
+            <p className="text-xs text-muted-foreground mb-2">
+              Click anywhere on the map to drop the pin for your event location.
+            </p>
+            <MapPicker
+              defaultLat={lat}
+              defaultLng={lng}
+              onLocationChange={(newLat, newLng) => {
+                setLat(newLat)
+                setLng(newLng)
+              }}
+            />
+            {/* Hidden inputs to pass selected coordinates to the server action */}
+            <input type="hidden" name="latitude" value={lat} />
+            <input type="hidden" name="longitude" value={lng} />
           </Field>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

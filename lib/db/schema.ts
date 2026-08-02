@@ -34,6 +34,9 @@ export const venues = pgTable('venues', {
 
 export const events = pgTable('events', {
   id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
   seriesId: uuid('series_id'),
   venueId: uuid('venue_id').references(() => venues.id),
   title: text('title').notNull(),
@@ -66,4 +69,16 @@ export const reports = pgTable('reports', {
   reason: reportReasonEnum('reason').notNull(),
   details: text('details'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
+})
+
+export const eventMessages = pgTable('event_messages', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  eventId: uuid('event_id')
+    .references(() => events.id, { onDelete: 'cascade' })
+    .notNull(),
+  userId: uuid('user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  content: text('content').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 })

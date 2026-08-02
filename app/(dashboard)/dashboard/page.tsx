@@ -4,10 +4,20 @@ import { events, venues, eventAttendees, users } from '@/lib/db/schema'
 import { createClient } from '@/lib/supabase/server'
 import { eq, and } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
-import { Calendar, MapPin, Users, CheckCircle, Search, SlidersHorizontal } from 'lucide-react'
+import {
+  Calendar,
+  MapPin,
+  Users,
+  CheckCircle,
+  Search,
+  SlidersHorizontal,
+  Map as MapIcon,
+  LayoutGrid,
+} from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import Link from 'next/link'
+import EventMapWrapper from '@/components/event-map-wrapper'
 
 async function toggleRsvp(formData: FormData) {
   'use server'
@@ -43,7 +53,7 @@ async function toggleRsvp(formData: FormData) {
 export default async function DashboardPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; filter?: string }>
+  searchParams: Promise<{ q?: string; filter?: string; view?: string }>
 }) {
   const supabase = await createClient()
   const {
@@ -55,6 +65,7 @@ export default async function DashboardPage({
   const resolvedSearchParams = await searchParams
   const query = resolvedSearchParams?.q || ''
   const filterByInterests = resolvedSearchParams?.filter === 'interests'
+  const isMapView = resolvedSearchParams?.view === 'map'
 
   // 1. Fetch current user profile interests if filtering is enabled
   let userInterests: string[] = []
@@ -62,7 +73,6 @@ export default async function DashboardPage({
     const [profile] = await db.select({ interests: users.interests }).from(users).where(eq(users.id, user.id))
 
     if (profile?.interests) {
-      // Handle case where interests might already be returned as string[] or string
       const rawInterests = profile.interests
       const interestString = Array.isArray(rawInterests) ? rawInterests.join(',') : String(rawInterests)
 
@@ -73,7 +83,7 @@ export default async function DashboardPage({
     }
   }
 
-  // 2. Fetch public events with their venues
+  // 2. Fetch public events with their venues and coordinates
   const allEvents = await db
     .select({
       id: events.id,
@@ -83,6 +93,7 @@ export default async function DashboardPage({
       endTime: events.endTime,
       maxCapacity: events.maxCapacity,
       venueName: venues.name,
+      location: venues.location,
     })
     .from(events)
     .leftJoin(venues, eq(events.venueId, venues.id))
@@ -94,7 +105,6 @@ export default async function DashboardPage({
     const description = (event.description || '').toLowerCase()
     const venue = (event.venueName || '').toLowerCase()
 
-    // Text search filter
     if (query) {
       const q = query.toLowerCase()
       if (!title.includes(q) && !description.includes(q) && !venue.includes(q)) {
@@ -102,7 +112,6 @@ export default async function DashboardPage({
       }
     }
 
-    // Interest-based filter
     if (filterByInterests && userInterests.length > 0) {
       const matchesInterest = userInterests.some(
         (interest: string) => title.includes(interest) || description.includes(interest)
@@ -121,15 +130,60 @@ export default async function DashboardPage({
 
   const rsvpSet = new Set(userRsvps.map((r) => r.eventId))
 
+  // Helper builder for query param retention
+  const buildUrl = (updates: Record<string, string | undefined>) => {
+    const params = new URLSearchParams()
+    if (query) params.set('q', query)
+    if (filterByInterests) params.set('filter', 'interests')
+    if (isMapView) params.set('view', 'map')
+
+    for (const [key, value] of Object.entries(updates)) {
+      if (value === undefined) {
+        params.delete(key)
+      } else {
+        params.set(key, value)
+      }
+    }
+    const str = params.toString()
+    return str ? `/dashboard?${str}` : '/dashboard'
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="font-heading text-3xl font-bold tracking-tight">Discover Meetups</h1>
-        <p className="text-muted-foreground">Explore upcoming community gatherings and reserve your spot.</p>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="font-heading text-3xl font-bold tracking-tight">Discover Meetups</h1>
+          <p className="text-muted-foreground">Explore upcoming community gatherings and reserve your spot.</p>
+        </div>
+
+        {/* View Toggle (Grid vs Map) */}
+        <div className="flex items-center gap-1 rounded-lg border bg-card p-1 shadow-sm self-start sm:self-auto">
+          <Link
+            href={buildUrl({ view: undefined })}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              !isMapView ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <LayoutGrid className="size-3.5" />
+            Grid
+          </Link>
+          <Link
+            href={buildUrl({ view: 'map' })}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+              isMapView ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <MapIcon className="size-3.5" />
+            Map
+          </Link>
+        </div>
       </div>
 
       {/* Search & Filter Form */}
       <form method="GET" className="flex flex-col sm:flex-row items-center gap-2">
+        {isMapView && <input type="hidden" name="view" value="map" />}
+        {filterByInterests && <input type="hidden" name="filter" value="interests" />}
+
         <div className="relative flex-1 w-full">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -140,29 +194,20 @@ export default async function DashboardPage({
           />
         </div>
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          {filterByInterests ? (
-            <Link
-              href={query ? `/dashboard?q=${encodeURIComponent(query)}` : '/dashboard'}
-              className={buttonVariants({ variant: 'default', className: 'flex-1 sm:flex-none' })}
-            >
-              <SlidersHorizontal className="mr-2 size-4" />
-              All Events
-            </Link>
-          ) : (
-            <Link
-              href={
-                query ? `/dashboard?q=${encodeURIComponent(query)}&filter=interests` : '/dashboard?filter=interests'
-              }
-              className={buttonVariants({ variant: 'outline', className: 'flex-1 sm:flex-none' })}
-            >
-              <SlidersHorizontal className="mr-2 size-4" />
-              Match My Interests
-            </Link>
-          )}
+          <Link
+            href={buildUrl({ filter: filterByInterests ? undefined : 'interests' })}
+            className={buttonVariants({
+              variant: filterByInterests ? 'default' : 'outline',
+              className: 'flex-1 sm:flex-none',
+            })}
+          >
+            <SlidersHorizontal className="mr-2 size-4" />
+            {filterByInterests ? 'Showing My Interests' : 'Match My Interests'}
+          </Link>
           <button type="submit" className={buttonVariants({ variant: 'secondary' })}>
             Search
           </button>
-          {(query || filterByInterests) && (
+          {(query || filterByInterests || isMapView) && (
             <Link href="/dashboard" className={buttonVariants({ variant: 'ghost' })}>
               Clear
             </Link>
@@ -184,7 +229,19 @@ export default async function DashboardPage({
             Host a Meetup
           </Link>
         </div>
+      ) : isMapView ? (
+        /* Map View */
+        <EventMapWrapper
+          events={filteredEvents.map((e) => ({
+            id: e.id,
+            title: e.title,
+            venueName: e.venueName,
+            startTime: e.startTime,
+            location: e.location as [number, number] | null,
+          }))}
+        />
       ) : (
+        /* Grid View */
         <div className="grid gap-4 sm:grid-cols-2">
           {filteredEvents.map((event) => {
             const isAttending = rsvpSet.has(event.id)
