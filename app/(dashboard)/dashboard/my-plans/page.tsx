@@ -78,7 +78,10 @@ export default async function MyPlansPage() {
                 <span className="text-xs text-muted-foreground">
                   Joined {new Date(rsvp.joinedAt).toLocaleDateString()}
                 </span>
-                <Link href="/dashboard" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                <Link
+                  href={`/dashboard/events/${rsvp.eventId}`}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
                   View Details
                 </Link>
               </div>
